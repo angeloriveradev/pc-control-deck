@@ -1,0 +1,76 @@
+import { VerticalBox } from "std-widgets.slint";
+import { ToolButton } from "../components/tool_button.slint";
+
+export component ScrollDialog inherits Rectangle {
+    callback choose-direction(string);
+    callback cancel();
+
+    width: 100%;
+    height: 100%;
+    background: #00000099;
+
+    TouchArea {
+        // Bloquea clics detrás del modal
+    }
+
+    Rectangle {
+        width: 420px;
+        height: 210px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: #1a1f29;
+        border-radius: 14px;
+        border-width: 1.5px;
+        border-color: #3b82f6;
+
+        VerticalBox {
+            padding: 20px;
+            spacing: 12px;
+            alignment: center;
+
+            Text {
+                text: "Límite de 12 botones alcanzado";
+                color: #ffffff;
+                font-size: 17px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "Para agregar el siguiente botón necesitas habilitar el scroll. ¿Hacia qué dirección quieres deslizar?";
+                color: #cbd5e1;
+                font-size: 12px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: center;
+
+                ToolButton {
+                    text: "↓ Hacia abajo";
+                    primary: true;
+                    clicked => {
+                        root.choose-direction("vertical");
+                    }
+                }
+
+                ToolButton {
+                    text: "→ Hacia la derecha";
+                    primary: true;
+                    clicked => {
+                        root.choose-direction("horizontal");
+                    }
+                }
+
+                ToolButton {
+                    text: "Cancelar";
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+    }
+}

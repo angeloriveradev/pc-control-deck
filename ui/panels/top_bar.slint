@@ -1,0 +1,70 @@
+import { LineEdit, ComboBox } from "std-widgets.slint";
+import { ToolButton } from "../components/tool_button.slint";
+
+export component TopBar inherits HorizontalLayout {
+    in property <[string]> devices: [];
+    in-out property <int> current-device-index: 0;
+    in-out property <string> current-device-name: "";
+    in property <bool> is-connected: false;
+    in-out property <bool> editing-device-name: false;
+
+    callback device-selected(int);
+    callback device-renamed(string);
+
+    spacing: 10px;
+    alignment: space-between;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            y: (parent.height - self.height) / 2;
+            background: root.is-connected ? #10b981 : #6b7280;
+        }
+
+        if !root.editing-device-name : Text {
+            text: root.current-device-name;
+            color: root.is-connected ? #ffffff : #9ca3af;
+            font-size: 18px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        if root.editing-device-name : LineEdit {
+            width: 220px;
+            height: 30px;
+            text: root.current-device-name;
+            accepted(new-text) => {
+                root.current-device-name = new-text;
+                root.editing-device-name = false;
+                root.device-renamed(new-text);
+            }
+        }
+
+        ToolButton {
+            text: root.editing-device-name ? "OK" : "Renombrar";
+            clicked => {
+                if root.editing-device-name {
+                    root.editing-device-name = false;
+                    root.device-renamed(root.current-device-name);
+                } else {
+                    root.editing-device-name = true;
+                }
+            }
+        }
+    }
+
+    ComboBox {
+        width: 200px;
+        height: 30px;
+        model: root.devices;
+        current-index <=> root.current-device-index;
+        selected => {
+            root.device-selected(root.current-device-index);
+        }
+    }
+}

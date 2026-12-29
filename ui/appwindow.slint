@@ -1,0 +1,86 @@
+import { VerticalBox } from "std-widgets.slint";
+import { ButtonData } from "types.slint";
+import { TopBar } from "panels/top_bar.slint";
+import { DeckCanvas } from "panels/deck_canvas.slint";
+import { ScrollDialog } from "panels/scroll_dialog.slint";
+import { StatusBar } from "panels/status_bar.slint";
+
+export { ButtonData }
+
+export component AppWindow inherits Window {
+    title: "PC Control Deck — Editor";
+    min-width: 800px;
+    min-height: 450px;
+    preferred-width: 1024px;
+    preferred-height: 576px;
+    background: #101217;
+
+    // Estado de dispositivos
+    in property <[string]> devices: ["Sin dispositivo conectado"];
+    in-out property <int> current-device-index: 0;
+    in-out property <string> current-device-name: "Sin dispositivo conectado";
+    in-out property <bool> is-connected: false;
+    in-out property <bool> editing-device-name: false;
+
+    // Orientación y scroll
+    in-out property <bool> is-portrait: false;
+    in-out property <string> scroll-mode: "none";
+    in-out property <bool> show-scroll-dialog: false;
+
+    // Botones y barra de estado
+    in property <[ButtonData]> buttons: [];
+    in-out property <string> status-text: "Esperando conexión de la app móvil • Puedes preconfigurar el panel 20:9";
+
+    // Callbacks hacia Rust
+    callback device-selected(int);
+    callback device-renamed(string);
+    callback slot-clicked(int);
+    callback add-slot();
+    callback remove-slot();
+    callback toggle-orientation();
+    callback choose-scroll-direction(string);
+    callback cancel-scroll-dialog();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+
+        VerticalBox {
+            padding: 16px;
+            spacing: 12px;
+
+            TopBar {
+                devices: root.devices;
+                current-device-index <=> root.current-device-index;
+                current-device-name <=> root.current-device-name;
+                is-connected: root.is-connected;
+                editing-device-name <=> root.editing-device-name;
+
+                device-selected(idx) => { root.device-selected(idx); }
+                device-renamed(name) => { root.device-renamed(name); }
+            }
+
+            DeckCanvas {
+                buttons: root.buttons;
+                is-connected: root.is-connected;
+                is-portrait: root.is-portrait;
+                scroll-mode: root.scroll-mode;
+
+                slot-clicked(id) => { root.slot-clicked(id); }
+                add-slot => { root.add-slot(); }
+                remove-slot => { root.remove-slot(); }
+                toggle-orientation => { root.toggle-orientation(); }
+            }
+
+            StatusBar {
+                status-text: root.status-text;
+                button-count: root.buttons.length;
+            }
+        }
+
+        if root.show-scroll-dialog : ScrollDialog {
+            choose-direction(dir) => { root.choose-scroll-direction(dir); }
+            cancel => { root.cancel-scroll-dialog(); }
+        }
+    }
+}

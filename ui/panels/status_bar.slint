@@ -1,0 +1,30 @@
+export component StatusBar inherits Rectangle {
+    in property <string> status-text: "";
+    in property <int> button-count: 0;
+
+    height: 32px;
+    background: #161920;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #252b36;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: space-between;
+
+        Text {
+            text: root.status-text;
+            color: #93c5fd;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: "\{root.button-count} botones";
+            color: #6b7280;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+}

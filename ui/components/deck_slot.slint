@@ -1,0 +1,82 @@
+import { ButtonData } from "../types.slint";
+
+export component DeckSlot inherits Rectangle {
+    in property <ButtonData> data;
+    in property <bool> compact: false;
+    callback slot-clicked(int);
+
+    min-width: root.compact ? 68px : 110px;
+    min-height: root.compact ? 58px : 90px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+
+    border-radius: root.compact ? 10px : 14px;
+    background: root.data.is-empty
+        ? (touch.has-hover ? #1f2430 : #161920)
+        : (touch.pressed ? #1f2937 : (touch.has-hover ? #2d3748 : #20242c));
+    border-width: 1.5px;
+    border-color: root.data.is-empty
+        ? (touch.has-hover ? #4b5563 : #2a303c)
+        : (touch.has-hover ? root.data.color : #323846);
+
+    animate background { duration: 120ms; }
+    animate border-color { duration: 120ms; }
+
+    if root.data.is-empty : VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: "+";
+            color: touch.has-hover ? #93c5fd : #4b5563;
+            font-size: root.compact ? 18px : 26px;
+            font-weight: 300;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Vacío";
+            color: touch.has-hover ? #9ca3af : #4b5563;
+            font-size: root.compact ? 9px : 11px;
+            horizontal-alignment: center;
+        }
+    }
+
+    if !root.data.is-empty : Rectangle {
+        Rectangle {
+            y: 0px;
+            height: 3px;
+            width: parent.width - 20px;
+            x: 10px;
+            border-radius: 2px;
+            background: root.data.color;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            padding: 6px;
+
+            Text {
+                text: root.data.label;
+                color: #f3f4f6;
+                font-size: root.compact ? 11px : 15px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: root.data.subtitle;
+                color: #9ca3af;
+                font-size: root.compact ? 9px : 11px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.slot-clicked(root.data.id);
+        }
+    }
+}

@@ -1,0 +1,138 @@
+import { ScrollView } from "std-widgets.slint";
+import { ButtonData } from "../types.slint";
+import { DeckSlot } from "../components/deck_slot.slint";
+import { ToolButton } from "../components/tool_button.slint";
+
+export component DeckCanvas inherits VerticalLayout {
+    in property <[ButtonData]> buttons: [];
+    in property <bool> is-connected: false;
+    in property <bool> is-portrait: false;
+    in property <string> scroll-mode: "none";
+
+    property <int> columns: root.is-portrait ? 2 : 4;
+
+    callback slot-clicked(int);
+    callback add-slot();
+    callback remove-slot();
+    callback toggle-orientation();
+
+    spacing: 12px;
+    vertical-stretch: 1;
+
+    // Barra de controles de la cuadrícula
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 8px;
+            ToolButton {
+                text: "+ Agregar botón";
+                clicked => { root.add-slot(); }
+            }
+            ToolButton {
+                text: "− Quitar último";
+                clicked => { root.remove-slot(); }
+            }
+        }
+
+        ToolButton {
+            text: root.is-portrait ? "Vista: Vertical 9:20 (2 col)" : "Vista: Horizontal 20:9 (4 col)";
+            clicked => { root.toggle-orientation(); }
+        }
+    }
+
+    // Lienzo representativo 20:9 / 9:20
+    Rectangle {
+        vertical-stretch: 1;
+        background: transparent;
+
+        Rectangle {
+            width: root.is-portrait ? 189px : 800px;
+            height: root.is-portrait ? 420px : 360px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            background: #0b0d11;
+            border-radius: 22px;
+            border-width: 3px;
+            border-color: root.is-connected ? #3b82f6 : #2d3340;
+            clip: true;
+
+            animate width { duration: 220ms; easing: ease-in-out; }
+            animate height { duration: 220ms; easing: ease-in-out; }
+
+            // MODO 1: SIN SCROLL
+            if root.scroll-mode == "none" : Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+
+                GridLayout {
+                    padding: root.is-portrait ? 10px : 14px;
+                    spacing: root.is-portrait ? 8px : 10px;
+                    for btn[index] in root.buttons : DeckSlot {
+                        row: Math.floor(index / root.columns);
+                        col: Math.mod(index, root.columns);
+                        compact: root.is-portrait;
+                        data: btn;
+                        slot-clicked(id) => {
+                            root.slot-clicked(id);
+                        }
+                    }
+                }
+            }
+
+            // MODO 2: SCROLL HACIA ABAJO (Vertical)
+            if root.scroll-mode == "vertical" : ScrollView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                vertical-scrollbar-policy: always-on;
+                horizontal-scrollbar-policy: always-off;
+
+                GridLayout {
+                    padding: root.is-portrait ? 10px : 14px;
+                    spacing: root.is-portrait ? 8px : 10px;
+                    for btn[index] in root.buttons : DeckSlot {
+                        row: Math.floor(index / root.columns);
+                        col: Math.mod(index, root.columns);
+                        compact: root.is-portrait;
+                        data: btn;
+                        slot-clicked(id) => {
+                            root.slot-clicked(id);
+                        }
+                    }
+                }
+            }
+
+            // MODO 3: SCROLL HACIA LA DERECHA (3 filas en horizontal, 6 filas en vertical)
+            if root.scroll-mode == "horizontal" : ScrollView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                horizontal-scrollbar-policy: always-on;
+                vertical-scrollbar-policy: always-off;
+
+                GridLayout {
+                    padding: root.is-portrait ? 10px : 14px;
+                    spacing: root.is-portrait ? 8px : 10px;
+                    for btn[index] in root.buttons : DeckSlot {
+                        row: root.is-portrait ? Math.mod(index, 6) : Math.mod(index, 3);
+                        col: root.is-portrait ? Math.floor(index / 6) : Math.floor(index / 3);
+                        min-width: root.is-portrait ? 76px : 175px;
+                        min-height: root.is-portrait ? 56px : 92px;
+                        compact: root.is-portrait;
+                        data: btn;
+                        slot-clicked(id) => {
+                            root.slot-clicked(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

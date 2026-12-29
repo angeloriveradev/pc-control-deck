@@ -1,0 +1,30 @@
+export component ToolButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 7px;
+    background: root.primary
+        ? (t.pressed ? #1d4ed8 : (t.has-hover ? #3b82f6 : #2563eb))
+        : (t.pressed ? #1e3a8a : (t.has-hover ? #323846 : #20242c));
+    border-width: 1px;
+    border-color: root.primary ? #3b82f6 : (t.has-hover ? #4b5563 : #323846);
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: #e5e7eb;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

@@ -1,5 +1,6 @@
 use super::ActionPlugin;
 use slint::SharedString;
+use std::process::Command;
 
 pub fn actions() -> Vec<Box<dyn ActionPlugin>> {
     vec![
@@ -20,7 +21,13 @@ impl ActionPlugin for SpotifyOpen {
     fn category(&self) -> &'static str { "apps" }
     fn group(&self) -> &'static str { "Spotify" }
     fn color(&self) -> (u8, u8, u8) { COLOR }
+
     fn execute(&self) -> Result<SharedString, String> {
+        Command::new("cmd")
+            .args(["/C", "start", "", "spotify:"])
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir Spotify: {}", e))?;
+
         Ok(SharedString::from("Abriendo Spotify..."))
     }
 }

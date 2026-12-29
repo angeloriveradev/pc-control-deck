@@ -2,6 +2,7 @@ mod actions;
 use slint::{Color, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::collections::HashMap;
 
 slint::include_modules!();
 
@@ -87,6 +88,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }]));
 
     let current_idx = Rc::new(RefCell::new(0usize));
+    let slot_actions: Rc<RefCell<HashMap<i32, String>>> = Rc::new(RefCell::new(HashMap::new()));
 
     let sync_ui = {
         let state = Rc::clone(&state);
@@ -269,10 +271,11 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Clic en un espacio (si hay una acción seleccionada en la barra lateral, la asigna)
+    // Clic en un espacio (si hay una acción seleccionada en la barra lateral, la asigna; si no, ejecuta la asignada)
     {
         let state = Rc::clone(&state);
         let current_idx = Rc::clone(&current_idx);
+        let slot_actions = Rc::clone(&slot_actions);
         let sync_ui = sync_ui.clone();
         let ui_handle = ui.as_weak();
         ui.on_slot_clicked(move |slot_id| {
@@ -292,6 +295,7 @@ fn main() -> Result<(), slint::PlatformError> {
                                 btn.is_empty = false;
                             }
                         }
+                        slot_actions.borrow_mut().insert(slot_id, action_id.to_string());
                         sync_ui();
                         ui.set_selected_payload(SharedString::from(""));
                         ui.set_status_text(SharedString::from(format!(
@@ -299,6 +303,17 @@ fn main() -> Result<(), slint::PlatformError> {
                             spec.label(),
                             slot_id
                         )));
+                        return;
+                    }
+                }
+
+                // Si no hay nada seleccionado en el sidebar, ejecuta la acción asignada a este botón
+                if let Some(assigned_id) = slot_actions.borrow().get(&slot_id).cloned() {
+                    if let Some(spec) = actions::find_by_id(&assigned_id) {
+                        match spec.execute() {
+                            Ok(msg) => ui.set_status_text(msg),
+                            Err(err) => ui.set_status_text(SharedString::from(err)),
+                        }
                         return;
                     }
                 }
@@ -315,6 +330,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let state = Rc::clone(&state);
         let current_idx = Rc::clone(&current_idx);
+        let slot_actions = Rc::clone(&slot_actions);
         let sync_ui = sync_ui.clone();
         let ui_handle = ui.as_weak();
         ui.on_assign_action_to_slot(move |slot_id, action_id| {
@@ -329,6 +345,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         btn.is_empty = false;
                     }
                 }
+                slot_actions.borrow_mut().insert(slot_id, action_id.to_string());
                 sync_ui();
 
                 if let Some(ui) = ui_handle.upgrade() {
@@ -346,6 +363,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let state = Rc::clone(&state);
         let current_idx = Rc::clone(&current_idx);
+        let slot_actions = Rc::clone(&slot_actions);
         let sync_ui = sync_ui.clone();
         let ui_handle = ui.as_weak();
         ui.on_clear_slot(move |slot_id| {
@@ -356,6 +374,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     *btn = create_empty_slot(slot_id);
                 }
             }
+            slot_actions.borrow_mut().remove(&slot_id);
             sync_ui();
             if let Some(ui) = ui_handle.upgrade() {
                 ui.set_status_text(SharedString::from(format!(

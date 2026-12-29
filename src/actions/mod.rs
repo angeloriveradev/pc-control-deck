@@ -1,5 +1,6 @@
 use slint::{Color, SharedString};
 
+pub mod input;
 pub mod spotify;
 
 /// Contrato común para cada aplicación o acción independiente.

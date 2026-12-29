@@ -3,62 +3,96 @@ import { ButtonData } from "../types.slint";
 export component DeckSlot inherits Rectangle {
     in property <ButtonData> data;
     in property <bool> compact: false;
-    callback slot-clicked(int);
+    in property <bool> awaiting-drop: false;
+    in property <bool> is-dragging: false;
+    in property <length> drag-x: 0px;
+    in property <length> drag-y: 0px;
 
-    min-width: root.compact ? 68px : 110px;
-    min-height: root.compact ? 58px : 90px;
+    callback slot-clicked(int);
+    callback drag-hover(int, bool);
+    callback slot-right-clicked(int, length, length);
+
+
+    // Detecta si la tarjeta arrastrada está encima de este botón
+    property <bool> is-drag-over: root.is-dragging
+        && root.drag-x >= self.absolute-position.x
+        && root.drag-x <= self.absolute-position.x + self.width
+        && root.drag-y >= self.absolute-position.y
+        && root.drag-y <= self.absolute-position.y + self.height;
+
+    changed is-drag-over => {
+        root.drag-hover(root.data.id, self.is-drag-over);
+    }
+
+    // Sin tamaños mínimos rígidos para que se encoja suavemente con el marco 20:9 / 9:20
+    min-width: 0px;
+    min-height: 0px;
     horizontal-stretch: 1;
     vertical-stretch: 1;
 
-    border-radius: root.compact ? 10px : 14px;
-    background: root.data.is-empty
-        ? (touch.has-hover ? #1f2430 : #161920)
-        : (touch.pressed ? #1f2937 : (touch.has-hover ? #2d3748 : #20242c));
-    border-width: 1.5px;
-    border-color: root.data.is-empty
-        ? (touch.has-hover ? #4b5563 : #2a303c)
-        : (touch.has-hover ? root.data.color : #323846);
+    property <length> unit: Math.min(self.width, self.height);
+    property <bool> highlight: root.is-drag-over || (root.awaiting-drop && touch.has-hover);
+
+    border-radius: Math.max(6px, Math.min(14px, self.unit * 0.14));
+    background: root.highlight
+        ? #1f2e2b
+        : (root.data.is-empty
+            ? (touch.has-hover ? #1f2430 : #161920)
+            : (touch.pressed ? #1f2937 : (touch.has-hover ? #2d3748 : #20242c)));
+    border-width: root.highlight ? 2px : 1.5px;
+    border-color: root.highlight
+        ? #10b981
+        : (root.data.is-empty
+            ? (touch.has-hover ? #4b5563 : #2a303c)
+            : (touch.has-hover ? root.data.color : #323846));
+    clip: true;
 
     animate background { duration: 120ms; }
     animate border-color { duration: 120ms; }
 
     if root.data.is-empty : VerticalLayout {
         alignment: center;
-        spacing: 2px;
+        spacing: Math.max(1px, root.unit * 0.03);
+        padding: Math.max(2px, root.unit * 0.06);
+
         Text {
             text: "+";
-            color: touch.has-hover ? #93c5fd : #4b5563;
-            font-size: root.compact ? 18px : 26px;
+            color: root.highlight ? #10b981 : (touch.has-hover ? #93c5fd : #4b5563);
+            font-size: Math.max(12px, Math.min(26px, root.unit * 0.28));
             font-weight: 300;
             horizontal-alignment: center;
         }
         Text {
-            text: "Vacío";
-            color: touch.has-hover ? #9ca3af : #4b5563;
-            font-size: root.compact ? 9px : 11px;
+            text: root.highlight ? "Soltar aquí" : "Vacío";
+            color: root.highlight ? #6ee7b7 : (touch.has-hover ? #9ca3af : #4b5563);
+            font-size: Math.max(8px, Math.min(11px, root.unit * 0.12));
             horizontal-alignment: center;
+            overflow: elide;
         }
     }
 
     if !root.data.is-empty : Rectangle {
+        width: 100%;
+        height: 100%;
+
         Rectangle {
             y: 0px;
-            height: 3px;
-            width: parent.width - 20px;
-            x: 10px;
+            height: Math.max(2px, Math.min(3px, root.unit * 0.04));
+            width: Math.max(0px, parent.width - 16px);
+            x: (parent.width - self.width) / 2;
             border-radius: 2px;
             background: root.data.color;
         }
 
         VerticalLayout {
             alignment: center;
-            spacing: 2px;
-            padding: 6px;
+            spacing: Math.max(1px, root.unit * 0.03);
+            padding: Math.max(3px, root.unit * 0.08);
 
             Text {
                 text: root.data.label;
                 color: #f3f4f6;
-                font-size: root.compact ? 11px : 15px;
+                font-size: Math.max(9px, Math.min(15px, root.unit * 0.17));
                 font-weight: 700;
                 horizontal-alignment: center;
                 overflow: elide;
@@ -66,7 +100,7 @@ export component DeckSlot inherits Rectangle {
             Text {
                 text: root.data.subtitle;
                 color: #9ca3af;
-                font-size: root.compact ? 9px : 11px;
+                font-size: Math.max(7px, Math.min(11px, root.unit * 0.12));
                 horizontal-alignment: center;
                 overflow: elide;
             }
@@ -77,6 +111,18 @@ export component DeckSlot inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             root.slot-clicked(root.data.id);
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down
+                && event.button == PointerEventButton.right
+                && !root.data.is-empty
+            {
+                root.slot-right-clicked(
+                    root.data.id,
+                    self.absolute-position.x + self.mouse-x,
+                    self.absolute-position.y + self.mouse-y
+                );
+            }
         }
     }
 }

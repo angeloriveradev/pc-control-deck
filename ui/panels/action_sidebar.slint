@@ -1,0 +1,129 @@
+import { ScrollView } from "std-widgets.slint";
+import { ActionDef, ActionGroup } from "../types.slint";
+import { ActionItem } from "../components/action_item.slint";
+import { AppAccordion } from "../components/app_accordion.slint";
+
+component CategoryHeader inherits Rectangle {
+    in property <string> title;
+    in-out property <bool> expanded: true;
+
+    height: 30px;
+    border-radius: 6px;
+    background: t.has-hover ? #232936 : transparent;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        alignment: space-between;
+
+        Text {
+            text: root.title;
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.expanded ? "▾" : "▸";
+            color: #6b7280;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.expanded = !root.expanded; }
+    }
+}
+
+export component ActionSidebar inherits Rectangle {
+    in property <[ActionGroup]> app-groups: [];
+    in property <[ActionDef]> web-actions: [];
+
+    in-out property <bool> cat-apps: true;
+    in-out property <bool> cat-web: false;
+    in-out property <string> selected-payload: "";
+
+    callback action-selected(string);
+    callback drag-started(string, string, color, length, length);
+    callback drag-moved(length, length);
+    callback drag-ended(length, length);
+
+    width: 260px;
+    background: #141820;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: #252b36;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+
+        VerticalLayout {
+            padding-left: 4px;
+            spacing: 2px;
+
+            Text {
+                text: "Acciones";
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: 700;
+            }
+
+            Text {
+                text: "Arrastra hacia un botón (o clic + clic)";
+                color: #6b7280;
+                font-size: 10px;
+                wrap: word-wrap;
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+
+            VerticalLayout {
+                spacing: 6px;
+                padding-right: 4px;
+
+                // ─── Categoría: Aplicaciones (Acordeones desplegables) ───
+                CategoryHeader {
+                    title: "APLICACIONES";
+                    expanded <=> root.cat-apps;
+                }
+                if root.cat-apps : VerticalLayout {
+                    spacing: 6px;
+                    for grp in root.app-groups : AppAccordion {
+                        group: grp;
+                        selected-payload: root.selected-payload;
+                        action-selected(p) => { root.action-selected(p); }
+                        drag-started(p, l, c, x, y) => { root.drag-started(p, l, c, x, y); }
+                        drag-moved(x, y) => { root.drag-moved(x, y); }
+                        drag-ended(x, y) => { root.drag-ended(x, y); }
+                    }
+                }
+
+                // ─── Categoría: Enlaces Web ───
+                CategoryHeader {
+                    title: "ENLACES WEB";
+                    expanded <=> root.cat-web;
+                }
+                if root.cat-web : VerticalLayout {
+                    spacing: 5px;
+                    for act in root.web-actions : ActionItem {
+                        label: act.label;
+                        subtitle: act.subtitle;
+                        accent: act.color;
+                        payload: act.id;
+                        is-selected: root.selected-payload == act.id;
+                        selected(p) => { root.action-selected(p); }
+                        drag-started(p, l, c, x, y) => { root.drag-started(p, l, c, x, y); }
+                        drag-moved(x, y) => { root.drag-moved(x, y); }
+                        drag-ended(x, y) => { root.drag-ended(x, y); }
+                    }
+                }
+            }
+        }
+    }
+}

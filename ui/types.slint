@@ -5,3 +5,18 @@ export struct ButtonData {
     color: color,
     is-empty: bool,
 }
+
+export struct ActionDef {
+    id: string,
+    label: string,
+    subtitle: string,
+    category: string,
+    color: color,
+}
+
+export struct ActionGroup {
+    id: string,
+    title: string,
+    color: color,
+    actions: [ActionDef],
+}

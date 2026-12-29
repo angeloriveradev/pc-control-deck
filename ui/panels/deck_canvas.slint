@@ -5,9 +5,14 @@ import { ToolButton } from "../components/tool_button.slint";
 
 export component DeckCanvas inherits VerticalLayout {
     in property <[ButtonData]> buttons: [];
+    in property <bool> awaiting-drop: false;
     in property <bool> is-connected: false;
     in property <bool> is-portrait: false;
     in property <string> scroll-mode: "none";
+    in property <bool> is-dragging: false;
+    in property <length> drag-x: 0px;
+    in property <length> drag-y: 0px;
+    callback slot-drag-hover(int, bool);
 
     property <int> columns: root.is-portrait ? 2 : 4;
 
@@ -15,6 +20,7 @@ export component DeckCanvas inherits VerticalLayout {
     callback add-slot();
     callback remove-slot();
     callback toggle-orientation();
+    callback slot-right-clicked(int, length, length);
 
     spacing: 12px;
     vertical-stretch: 1;
@@ -42,14 +48,24 @@ export component DeckCanvas inherits VerticalLayout {
         }
     }
 
-    // Lienzo representativo 20:9 / 9:20
+// Lienzo representativo 20:9 / 9:20
     Rectangle {
         vertical-stretch: 1;
-        background: transparent;
+        clip: true;
 
         Rectangle {
-            width: root.is-portrait ? 189px : 800px;
-            height: root.is-portrait ? 420px : 360px;
+            property <length> max-w: Math.max(120px, parent.width - 24px);
+            property <length> max-h: Math.max(120px, parent.height - 24px);
+
+            property <length> frame-w: root.is-portrait
+                ? Math.min(189px, Math.min(self.max-w, self.max-h * 9 / 20))
+                : Math.min(740px, Math.min(self.max-w, self.max-h * 20 / 9));
+
+            width: self.frame-w;
+            height: root.is-portrait
+                ? self.frame-w * 20 / 9
+                : self.frame-w * 9 / 20;
+
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
 
@@ -77,6 +93,16 @@ export component DeckCanvas inherits VerticalLayout {
                         col: Math.mod(index, root.columns);
                         compact: root.is-portrait;
                         data: btn;
+                        awaiting-drop: root.awaiting-drop;
+                        is-dragging: root.is-dragging;
+                        drag-x: root.drag-x;
+                        drag-y: root.drag-y;
+                        slot-right-clicked(id, x, y) => {
+                            root.slot-right-clicked(id, x, y);
+                        }
+                        drag-hover(id, inside) => {
+                            root.slot-drag-hover(id, inside);
+                        }
                         slot-clicked(id) => {
                             root.slot-clicked(id);
                         }
@@ -101,6 +127,16 @@ export component DeckCanvas inherits VerticalLayout {
                         col: Math.mod(index, root.columns);
                         compact: root.is-portrait;
                         data: btn;
+                        awaiting-drop: root.awaiting-drop;
+                        is-dragging: root.is-dragging;
+                        drag-x: root.drag-x;
+                        drag-y: root.drag-y;
+                        slot-right-clicked(id, x, y) => {
+                            root.slot-right-clicked(id, x, y);
+                    }
+                        drag-hover(id, inside) => {
+                            root.slot-drag-hover(id, inside);
+                        }
                         slot-clicked(id) => {
                             root.slot-clicked(id);
                         }
@@ -127,6 +163,16 @@ export component DeckCanvas inherits VerticalLayout {
                         min-height: root.is-portrait ? 56px : 92px;
                         compact: root.is-portrait;
                         data: btn;
+                        awaiting-drop: root.awaiting-drop;
+                        is-dragging: root.is-dragging;
+                        drag-x: root.drag-x;
+                        drag-y: root.drag-y;
+                        slot-right-clicked(id, x, y) => {
+                            root.slot-right-clicked(id, x, y);
+                        }
+                        drag-hover(id, inside) => {
+                            root.slot-drag-hover(id, inside);
+                        }
                         slot-clicked(id) => {
                             root.slot-clicked(id);
                         }

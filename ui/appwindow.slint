@@ -1,16 +1,17 @@
 import { VerticalBox } from "std-widgets.slint";
-import { ButtonData } from "types.slint";
+import { ButtonData, ActionDef } from "types.slint";
 import { TopBar } from "panels/top_bar.slint";
 import { DeckCanvas } from "panels/deck_canvas.slint";
+import { ActionSidebar } from "panels/action_sidebar.slint";
 import { ScrollDialog } from "panels/scroll_dialog.slint";
 import { StatusBar } from "panels/status_bar.slint";
+import { ActionGroup } from "types.slint";
 
-export { ButtonData }
-
+export { ButtonData, ActionDef, ActionGroup }
 export component AppWindow inherits Window {
     title: "PC Control Deck — Editor";
-    min-width: 800px;
-    min-height: 450px;
+    min-width: 900px;
+    min-height: 480px;
     preferred-width: 1024px;
     preferred-height: 576px;
     background: #101217;
@@ -27,19 +28,40 @@ export component AppWindow inherits Window {
     in-out property <string> scroll-mode: "none";
     in-out property <bool> show-scroll-dialog: false;
 
+    // Acción seleccionada (clic + clic) y estado del Drag & Drop visual
+    in-out property <string> selected-payload: "";
+    in-out property <bool> is-dragging: false;
+    in-out property <string> drag-payload: "";
+    in-out property <string> drag-label: "";
+    in-out property <color> drag-color: #3b82f6;
+    in-out property <length> drag-x: 0px;
+    in-out property <length> drag-y: 0px;
+    in-out property <int> hovered-slot-id: -1;
+
+    in property <[ActionGroup]> app-groups: [];
+    in property <[ActionDef]> web-actions: [];
+
     // Botones y barra de estado
     in property <[ButtonData]> buttons: [];
-    in-out property <string> status-text: "Esperando conexión de la app móvil • Puedes preconfigurar el panel 20:9";
+    in-out property <string> status-text: "Arrastra una acción hacia un botón (o haz clic y luego clic)";
+
+    // Menú contextual (clic derecho en un botón)
+    in-out property <bool> show-context-menu: false;
+    in-out property <int> context-slot-id: -1;
+    in-out property <length> context-x: 0px;
+    in-out property <length> context-y: 0px;
 
     // Callbacks hacia Rust
     callback device-selected(int);
     callback device-renamed(string);
     callback slot-clicked(int);
+    callback assign-action-to-slot(int, string);
     callback add-slot();
     callback remove-slot();
     callback toggle-orientation();
     callback choose-scroll-direction(string);
     callback cancel-scroll-dialog();
+    callback clear-slot(int);
 
     Rectangle {
         width: 100%;
@@ -60,16 +82,75 @@ export component AppWindow inherits Window {
                 device-renamed(name) => { root.device-renamed(name); }
             }
 
-            DeckCanvas {
-                buttons: root.buttons;
-                is-connected: root.is-connected;
-                is-portrait: root.is-portrait;
-                scroll-mode: root.scroll-mode;
+            // Contenido principal: Lienzo a la izquierda + Barra lateral a la derecha
+            HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
 
-                slot-clicked(id) => { root.slot-clicked(id); }
-                add-slot => { root.add-slot(); }
-                remove-slot => { root.remove-slot(); }
-                toggle-orientation => { root.toggle-orientation(); }
+                DeckCanvas {
+                    horizontal-stretch: 1;
+                    buttons: root.buttons;
+                    is-connected: root.is-connected;
+                    is-portrait: root.is-portrait;
+                    scroll-mode: root.scroll-mode;
+                    awaiting-drop: root.selected-payload != "" || root.is-dragging;
+                    is-dragging: root.is-dragging;
+                    drag-x: root.drag-x;
+                    drag-y: root.drag-y;
+
+                    slot-clicked(id) => { root.slot-clicked(id); }
+                    slot-right-clicked(id, x, y) => {
+                        root.context-slot-id = id;
+                        root.context-x = x;
+                        root.context-y = y;
+                        root.show-context-menu = true;
+                    }
+                    slot-drag-hover(id, inside) => {
+                        if inside {
+                            root.hovered-slot-id = id;
+                        } else if root.hovered-slot-id == id {
+                            root.hovered-slot-id = -1;
+                        }
+                    }
+                    add-slot => { root.add-slot(); }
+                    remove-slot => { root.remove-slot(); }
+                    toggle-orientation => { root.toggle-orientation(); }
+                }
+
+                ActionSidebar {
+                    app-groups: root.app-groups;
+                    web-actions: root.web-actions;
+                    selected-payload <=> root.selected-payload;
+                    action-selected(p) => {
+                        root.selected-payload = (root.selected-payload == p) ? "" : p;
+                        root.status-text = root.selected-payload == ""
+                            ? "Selección cancelada"
+                            : "Ahora haz clic en cualquier botón del deck para asignar esta acción";
+                    }
+                    drag-started(payload, label, color, x, y) => {
+                        root.drag-payload = payload;
+                        root.drag-label = label;
+                        root.drag-color = color;
+                        root.drag-x = x;
+                        root.drag-y = y;
+                        root.hovered-slot-id = -1;
+                        root.is-dragging = true;
+                    }
+                    drag-moved(x, y) => {
+                        root.drag-x = x;
+                        root.drag-y = y;
+                    }
+                    drag-ended(x, y) => {
+                        root.drag-x = x;
+                        root.drag-y = y;
+                        if root.hovered-slot-id >= 0 && root.drag-payload != "" {
+                            root.assign-action-to-slot(root.hovered-slot-id, root.drag-payload);
+                        }
+                        root.is-dragging = false;
+                        root.drag-payload = "";
+                        root.hovered-slot-id = -1;
+                    }
+                }
             }
 
             StatusBar {
@@ -78,9 +159,84 @@ export component AppWindow inherits Window {
             }
         }
 
-        if root.show-scroll-dialog : ScrollDialog {
+        if root.show-scroll-dialog: ScrollDialog {
             choose-direction(dir) => { root.choose-scroll-direction(dir); }
             cancel => { root.cancel-scroll-dialog(); }
+        }
+
+        // Tarjeta fantasma que sigue al cursor mientras arrastras
+        if root.is-dragging: Rectangle {
+            x: root.drag-x - self.width / 2;
+            y: root.drag-y - self.height / 2;
+            width: 140px;
+            height: 40px;
+            border-radius: 10px;
+            background: #1f2e2b;
+            border-width: 2px;
+            border-color: root.drag-color;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #000000aa;
+
+            Text {
+                text: root.drag-label;
+                color: #ffffff;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Menú contextual (clic derecho en un botón ocupado)
+if root.show-context-menu: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+
+            // Clic fuera del menú lo cierra
+    TouchArea {
+                clicked => { root.show-context-menu = false; }
+            }
+
+            Rectangle {
+                x: Math.min(root.context-x, parent.width - self.width - 8px);
+                y: Math.min(root.context-y, parent.height - self.height - 8px);
+                width: 150px;
+                height: 36px;
+                border-radius: 8px;
+                background: #1c212c;
+                border-width: 1px;
+                border-color: #323846;
+                drop-shadow-blur: 10px;
+                drop-shadow-color: #000000aa;
+
+                Rectangle {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    border-radius: 6px;
+                    background: menu-touch.has-hover ? #3b1d22 : transparent;
+
+                    Text {
+                        text: "Quitar acción";
+                        color: menu-touch.has-hover ? #fca5a5 : #f87171;
+                        font-size: 12px;
+                        font-weight: 600;
+                        horizontal-alignment: left;
+                        vertical-alignment: center;
+                        x: 10px;
+                    }
+
+                    menu-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.clear-slot(root.context-slot-id);
+                            root.show-context-menu = false;
+                        }
+                    }
+                }
+            }
         }
     }
 }

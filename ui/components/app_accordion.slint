@@ -1,0 +1,79 @@
+import { ActionGroup } from "../types.slint";
+import { ActionItem } from "action_item.slint";
+
+export component AppAccordion inherits VerticalLayout {
+    in property <ActionGroup> group;
+    in property <string> selected-payload: "";
+    property <bool> expanded: false;
+
+    callback action-selected(string);
+    callback drag-started(string, string, color, length, length);
+    callback drag-moved(length, length);
+    callback drag-ended(length, length);
+
+    spacing: 4px;
+
+    Rectangle {
+        height: 34px;
+        border-radius: 8px;
+        background: t.has-hover ? #252c3b : #1c212c;
+        border-width: 1px;
+        border-color: root.expanded ? root.group.color : #2c3444;
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    y: (parent.height - self.height) / 2;
+                    background: root.group.color;
+                }
+                Text {
+                    text: root.group.title;
+                    color: #f3f4f6;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.expanded ? "▾" : "▸";
+                color: #9ca3af;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.expanded = !root.expanded; }
+        }
+    }
+
+    if root.expanded : VerticalLayout {
+        padding-left: 10px;
+        spacing: 4px;
+
+        for act in root.group.actions : ActionItem {
+            label: act.label;
+            subtitle: act.subtitle;
+            accent: act.color;
+            payload: act.id;
+            is-selected: root.selected-payload == act.id;
+            selected(p) => { root.action-selected(p); }
+            drag-started(p, l, c, x, y) => { root.drag-started(p, l, c, x, y); }
+            drag-moved(x, y) => { root.drag-moved(x, y); }
+            drag-ended(x, y) => { root.drag-ended(x, y); }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+mod actions;
 use slint::{Color, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -26,6 +27,54 @@ fn default_grid(count: i32) -> Vec<ButtonData> {
 
 fn main() -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
+
+    let to_model = |cat: &str| {
+        let items: Vec<ActionDef> = actions::catalog()
+            .into_iter()
+            .filter(|a| a.category() == cat)
+            .map(|a| ActionDef {
+                id: SharedString::from(a.id()),
+                label: SharedString::from(a.label()),
+                subtitle: SharedString::from(a.subtitle()),
+                category: SharedString::from(a.category()),
+                color: a.slint_color(),
+            })
+            .collect();
+        ModelRc::from(Rc::new(VecModel::from(items)))
+    };
+
+    // Agrupar acciones de "apps" por app (ej. "Spotify")
+    let mut grouped: Vec<(String, Color, Vec<ActionDef>)> = Vec::new();
+    for a in actions::catalog()
+        .into_iter()
+        .filter(|a| a.category() == "apps")
+    {
+        let def = ActionDef {
+            id: SharedString::from(a.id()),
+            label: SharedString::from(a.label()),
+            subtitle: SharedString::from(a.subtitle()),
+            category: SharedString::from(a.category()),
+            color: a.slint_color(),
+        };
+        if let Some(entry) = grouped.iter_mut().find(|(g, _, _)| g == a.group()) {
+            entry.2.push(def);
+        } else {
+            grouped.push((a.group().to_string(), a.slint_color(), vec![def]));
+        }
+    }
+
+    let groups: Vec<ActionGroup> = grouped
+        .into_iter()
+        .map(|(title, color, acts)| ActionGroup {
+            id: SharedString::from(title.to_lowercase()),
+            title: SharedString::from(title),
+            color,
+            actions: ModelRc::from(Rc::new(VecModel::from(acts))),
+        })
+        .collect();
+
+    ui.set_app_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
+    ui.set_web_actions(to_model("web"));
 
     // Centrar ventana 1024x576 en un monitor 1280x720 (Y ajustado por barra de título y tareas)
     ui.window()
@@ -121,10 +170,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     id
                 };
                 sync_ui();
-                ui.set_status_text(SharedString::from(format!(
-                    "Botón #{} agregado",
-                    next_id
-                )));
+                ui.set_status_text(SharedString::from(format!("Botón #{} agregado", next_id)));
             }
         });
     }
@@ -223,14 +269,98 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Clic en un espacio
+    // Clic en un espacio (si hay una acción seleccionada en la barra lateral, la asigna)
     {
+        let state = Rc::clone(&state);
+        let current_idx = Rc::clone(&current_idx);
+        let sync_ui = sync_ui.clone();
         let ui_handle = ui.as_weak();
-        ui.on_slot_clicked(move |id| {
+        ui.on_slot_clicked(move |slot_id| {
+            if let Some(ui) = ui_handle.upgrade() {
+                let action_id = ui.get_selected_payload().to_string();
+                if !action_id.is_empty() {
+                    if let Some(spec) = actions::find_by_id(&action_id) {
+                        let idx = *current_idx.borrow();
+                        {
+                            let mut devices = state.borrow_mut();
+                            if let Some(btn) =
+                                devices[idx].buttons.iter_mut().find(|b| b.id == slot_id)
+                            {
+                                btn.label = SharedString::from(spec.label());
+                                btn.subtitle = SharedString::from(spec.subtitle());
+                                btn.color = spec.slint_color();
+                                btn.is_empty = false;
+                            }
+                        }
+                        sync_ui();
+                        ui.set_selected_payload(SharedString::from(""));
+                        ui.set_status_text(SharedString::from(format!(
+                            "Acción '{}' asignada al botón #{}",
+                            spec.label(),
+                            slot_id
+                        )));
+                        return;
+                    }
+                }
+
+                ui.set_status_text(SharedString::from(format!(
+                    "Espacio #{} seleccionado — elige una acción en la barra derecha para asignarla",
+                    slot_id
+                )));
+            }
+        });
+    }
+
+    // Asignar acción al soltar una tarjeta arrastrada sobre un botón
+    {
+        let state = Rc::clone(&state);
+        let current_idx = Rc::clone(&current_idx);
+        let sync_ui = sync_ui.clone();
+        let ui_handle = ui.as_weak();
+        ui.on_assign_action_to_slot(move |slot_id, action_id| {
+            if let Some(spec) = actions::find_by_id(&action_id) {
+                let idx = *current_idx.borrow();
+                {
+                    let mut devices = state.borrow_mut();
+                    if let Some(btn) = devices[idx].buttons.iter_mut().find(|b| b.id == slot_id) {
+                        btn.label = SharedString::from(spec.label());
+                        btn.subtitle = SharedString::from(spec.subtitle());
+                        btn.color = spec.slint_color();
+                        btn.is_empty = false;
+                    }
+                }
+                sync_ui();
+
+                if let Some(ui) = ui_handle.upgrade() {
+                    ui.set_selected_payload(SharedString::from(""));
+                    ui.set_status_text(SharedString::from(format!(
+                        "Acción '{}' asignada al botón #{}",
+                        spec.label(),
+                        slot_id
+                    )));
+                }
+            }
+        });
+    }
+    // Quitar la acción asignada a un botón (clic derecho -> Quitar acción)
+    {
+        let state = Rc::clone(&state);
+        let current_idx = Rc::clone(&current_idx);
+        let sync_ui = sync_ui.clone();
+        let ui_handle = ui.as_weak();
+        ui.on_clear_slot(move |slot_id| {
+            let idx = *current_idx.borrow();
+            {
+                let mut devices = state.borrow_mut();
+                if let Some(btn) = devices[idx].buttons.iter_mut().find(|b| b.id == slot_id) {
+                    *btn = create_empty_slot(slot_id);
+                }
+            }
+            sync_ui();
             if let Some(ui) = ui_handle.upgrade() {
                 ui.set_status_text(SharedString::from(format!(
-                    "Espacio #{} seleccionado — listo para asignar aplicación o enlace",
-                    id
+                    "Acción quitada del botón #{}",
+                    slot_id
                 )));
             }
         });
